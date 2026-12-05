@@ -9,7 +9,7 @@ Type, and stems and flowers grow out of the letters. Turn it into a looping post
 
 <br>
 
-[**Live demo**](https://typebloom-psi.vercel.app/) · [Watch the demo](#-demo) · [Run it locally](#-run-it) · [Deploy](#-deploy-to-vercel)
+[**Live demo**](https://typebloom-psi.vercel.app/) · [Run it locally](#-run-it) · [Deploy](#-deploy-to-vercel)
 
 <br>
 
