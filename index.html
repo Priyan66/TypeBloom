@@ -277,7 +277,7 @@ function audioInit(){
  for(let c=0;c<2;c++){const d=ir.getChannelData(c);for(let k=0;k<len;k++)d[k]=(Math.random()*2-1)*Math.pow(1-k/len,2.6)}
  const cv=AC.createConvolver();cv.buffer=ir;const wet=AC.createGain();wet.gain.value=.6;cv.connect(wet);wet.connect(mg);
  const dry=AC.createGain();dry.gain.value=.75;dry.connect(mg);
- const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=3000;lp.connect(dry);lp.connect(cv);bus={in:lp,mg};
+ const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=3000;lp.connect(dry);lp.connect(cv);bus={in:lp,mg,dry};
  const pg=AC.createGain();pg.gain.value=0;const pf=AC.createBiquadFilter();pf.type='lowpass';pf.frequency.value=480;pg.connect(pf);pf.connect(dry);pf.connect(cv);
  const ch=[[110,164.81,220,277.18],[87.31,130.81,174.61,220]];let ci=0;
  const os=ch[0].map((f,k)=>{const o=AC.createOscillator();o.type='sine';o.frequency.value=f;o.detune.value=(k-1.5)*4;o.connect(pg);o.start();return o});
@@ -291,12 +291,19 @@ function audioSet(on){
 function pluck(f,v,d,when){if(!AC||!sndOn||!bus)return;const t=AC.currentTime+(when||0);
  [[1,1,d],[2,.26,d*.45],[3.01,.08,d*.25]].forEach(([m,g,dd])=>{const o=AC.createOscillator(),gn=AC.createGain();o.type='sine';o.frequency.value=f*m;
   gn.gain.setValueAtTime(0,t);gn.gain.linearRampToValueAtTime(v*g,t+.006);gn.gain.exponentialRampToValueAtTime(.0001,t+dd);o.connect(gn);gn.connect(bus.in);o.start(t);o.stop(t+dd+.05)})}
-function sfx(l){if(!sndOn||!AC)return;const now=performance.now(),fast=now-lastK<120;lastK=now;
+let NB=null;
+function thock(k){if(!sndOn)return;try{navigator.vibrate&&navigator.vibrate([6,8,14,22][k])}catch(e){}if(!AC||!bus)return;
+ const t=AC.currentTime,f0=[250,190,125,95][k],gn=[.07,.12,.17,.22][k],o=AC.createOscillator(),g1=AC.createGain();
+ o.type='sine';o.frequency.setValueAtTime(f0*(1+Math.random()*.15),t);o.frequency.exponentialRampToValueAtTime(f0*.38,t+.06);
+ g1.gain.setValueAtTime(0,t);g1.gain.linearRampToValueAtTime(gn,t+.003);g1.gain.exponentialRampToValueAtTime(.0001,t+.09);o.connect(g1);g1.connect(bus.dry);o.start(t);o.stop(t+.12);
+ if(!NB){NB=AC.createBuffer(1,Math.floor(AC.sampleRate*.03),AC.sampleRate);const d=NB.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,3)}
+ const n=AC.createBufferSource(),bp=AC.createBiquadFilter(),g2=AC.createGain();n.buffer=NB;bp.type='bandpass';bp.frequency.value=[3200,2600,1800,1500][k]*(.9+Math.random()*.2);bp.Q.value=1.1;g2.gain.value=[.05,.08,.1,.14][k];n.connect(bp);bp.connect(g2);g2.connect(bus.dry);n.start(t)}
+function sfx(l){thock(1);if(!sndOn||!AC)return;const now=performance.now(),fast=now-lastK<120;lastK=now;
  wk=Math.max(0,Math.min(SC.length-1,wk+Math.round((Math.random()-.5)*4)));pluck(SCa[wk],fast?.035:.055,1.5);
  l.els.filter(e=>e.t==='rose').slice(0,2).forEach(e=>setTimeout(()=>pluck(SCa[8+Math.floor(Math.random()*4)],.03,3),e.d0+90))}
-function sfxSpace(){pluck(SC[0]/2,.05,1.4)}
-function sfxDel(){pluck(SCa[Math.max(0,wk-3)]/2,.045,.9)}
-function sfxClr(){[3,2,1,0].forEach((k,n)=>pluck(SC[8-k]*1,.035,1.6,n*.13))}
+function sfxSpace(){thock(2);pluck(SC[0]/2,.05,1.4)}
+function sfxDel(){thock(0);pluck(SCa[Math.max(0,wk-3)]/2,.045,.9)}
+function sfxClr(){thock(3);[3,2,1,0].forEach((k,n)=>pluck(SC[8-k]*1,.035,1.6,n*.13))}
 const vmime=typeof MediaRecorder!=='undefined'?['video/mp4;codecs=avc1.42E01E','video/mp4','video/webm;codecs=vp9','video/webm'].find(m=>MediaRecorder.isTypeSupported(m)):null;
 const sty=document.createElement('style');
 sty.textContent=`#modes{position:fixed;top:calc(16px + env(safe-area-inset-top));right:calc(16px + env(safe-area-inset-right));z-index:20;display:flex;gap:4px;padding:4px;border:1px solid #2A2A2A;border-radius:999px;background:#000;font-family:'DM Mono',monospace}
@@ -371,10 +378,12 @@ document.head.insertAdjacentHTML('beforeend',`<style>#letter{position:fixed;inse
 #ltool button,#ltool select{background:transparent;border:1px solid #3A3A3A;color:#EDEDED;font:inherit;padding:6px 11px;border-radius:999px;cursor:pointer}#ltool button:hover{border-color:#fff}#ltool select option{background:#111}
 #lpal{display:flex;gap:4px;align-items:center}#ltool .ls{width:18px;height:18px;padding:0;display:flex;align-items:center;justify-content:center}.ls i{width:8px;height:8px;border-radius:99px;display:block}</style>`);
 document.body.insertAdjacentHTML('beforeend',`<div id="letter"><canvas id="lcv"></canvas><div id="lwrap"><textarea id="lta" placeholder="Dear …&#10;&#10;Start writing. A garden grows beside every line."></textarea></div><div id="lmir"></div>
-<div id="ltool"><button id="lfm">A−</button><button id="lfp">A+</button><i class="sep"></i><span id="lpal"></span><select id="lflw" aria-label="Flower"></select><i class="sep"></i><button id="lre" title="Regrow the garden">↻</button><button id="lcp" title="Copy text">Copy</button><button id="ltx" title="Save as text">Text</button><button id="lpg" title="Export as image">Image</button><i class="sep"></i><button id="lsl" title="Seal the letter">Seal</button></div><div id="lmeta"><b id="lmd"></b><span id="lmn">quiet</span><span id="lcnt"></span><span id="lst"></span></div></div>`);
+<div id="ltool"><button id="lfm">A−</button><button id="lfp">A+</button><i class="sep"></i><span id="lpal"></span><select id="lflw" aria-label="Flower"></select><i class="sep"></i><button id="lre" title="Regrow the garden">↻</button><button id="lcp" title="Copy text">Copy</button><button id="ltx" title="Save as text">Text</button><select id="lsty" title="Stationery"><option value="0">Classic</option><option value="1">Minimal</option><option value="2">Vintage</option></select><button id="lpg" title="Export as image">Image</button><i class="sep"></i><button id="lsl" title="Seal the letter">Seal</button></div><div id="lmeta"><b id="lmd"></b><span id="lmn">quiet</span><span id="lcnt"></span><span id="lst"></span></div></div>`);
 const lcv=$('lcv'),lg=lcv.getContext('2d'),lta=$('lta'),lwrap=$('lwrap'),lmir=$('lmir');
-const lcol=W=>Math.min(680,W-56);
-function fit(){lta.style.height='auto';lta.style.height=Math.max(lwrap.clientHeight,lta.scrollHeight)+'px'}
+let lcolOver=null,STY=0,GR=null;const lcol=W=>lcolOver||Math.min(680,W-56);
+function fit(){const st=lwrap.scrollTop;lta.style.height='auto';lta.style.height=Math.max(lwrap.clientHeight,lta.scrollHeight)+'px';lwrap.scrollTop=st}
+function caretIn(){const v=lta.value.slice(0,lta.selectionEnd);lmir.innerHTML=v.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'<b id="cm"></b>';const y=$('cm').offsetTop,h=lwrap.clientHeight,top=lwrap.scrollTop,lh2=lfs*1.8;
+ if(y+lh2+130>top+h)lwrap.scrollTop=y+lh2+130-h;else if(y<top+70)lwrap.scrollTop=Math.max(0,y-70)}
 function lsize(){const r=$('letter').getBoundingClientRect(),d=window.devicePixelRatio||1;lw=lwrap.clientWidth;lh=r.height;lcw=lcv.clientWidth;lch=lcv.clientHeight;ldpr=d;
  lcv.width=Math.round(lcw*d);lcv.height=Math.round(lch*d);const n=Math.max(.4,Math.min(1.25,((lw-lcol(lw))/2)/105));
  if(Math.abs(n-lgs)>.04){lgs=n;LGsegs=[[],[]];LGmarks.forEach(m=>{m.els=null})}lmir.style.width=lta.offsetWidth+'px';fit()}
@@ -474,7 +483,7 @@ function letterFrame(now){
  gl.addColorStop(0,rg(GLOW[moodName],.1+.12*moodS+.12*pulse));gl.addColorStop(1,rg(GLOW[moodName],0));lg.fillStyle=gl;lg.fillRect(0,0,lcw,lch);
  const vg=lg.createRadialGradient(lcw/2,lch/2,Math.min(lcw,lch)*.4,lcw/2,lch/2,Math.hypot(lcw,lch)*.62);
  vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,lum>.55?'rgba(70,40,15,.2)':'rgba(0,0,0,'+(.34+(moodName==='sorrow'?.2*moodS:0))+')');lg.fillStyle=vg;lg.fillRect(0,0,lcw,lch);
- spawnAmbient();drawParts();
+ if(STY===2)vintage(lg,lcw,lch);spawnAmbient();drawParts();
  drawGarden(lg,now,lw,lh,sc,false,lta.offsetHeight);drawDate(lg,lw,sc);if(sealT)drawSeal(lg,now,lw,sc,false,tipY+96);
  const bump=now-lastTyp<260?1.3:1,og=g;g=lg;
  bloom(m+col+Math.min(m-4,10+14*lgs),tipY-sc,(8*lgs+3)*bump,Math.sin(now/600)*.25,tipE,3000,null,KINDS[Math.floor(now/9000)%KINDS.length]);g=og}
@@ -519,7 +528,7 @@ $('mps').oninput=e=>{if(au.duration)au.currentTime=e.target.value/1000*au.durati
 $('mp3').addEventListener('click',()=>{setTimeout(()=>{if(mode==='type')inp.focus({preventScroll:true});else if(mode==='letter')lta.focus({preventScroll:true})},0)});
 function letterOpen(){lta.placeholder='Dear …\n\n'+PROMPTS[Math.floor(Math.random()*PROMPTS.length)];let sv='';try{sv=localStorage.getItem(LKEY)||''}catch(e){}if(!lta.value&&sv)lta.value=sv;lpi=-1;lsize();analyze();lta.focus({preventScroll:true});
  if(document.fonts)document.fonts.load("400 20px 'Playfair Display'").then(()=>{lsize();analyze()}).catch(()=>{})}
-lta.addEventListener('input',e=>{lastTyp=performance.now();fit();anl();try{localStorage.setItem(LKEY,lta.value)}catch(x){}
+lta.addEventListener('input',e=>{lastTyp=performance.now();fit();caretIn();anl();try{localStorage.setItem(LKEY,lta.value)}catch(x){}
  const t=e.inputType||'',d=e.data||'';if(t.startsWith('delete'))sfxDel();else if(d===' ')sfxSpace();else if(t==='insertLineBreak')sfxClr();else if(d){sfx({els:[]});if(/[.!?]/.test(d))pluck(SCa[9+Math.floor(Math.random()*3)],.03,3,.05)}});
 const lstat=t=>{$('lst').textContent=t;setTimeout(()=>{$('lst').textContent=''},2200)};
 function setFs(n){lfs=Math.max(15,Math.min(32,n));$('letter').style.setProperty('--fs',lfs+'px');lsize();analyze()}
@@ -527,10 +536,26 @@ $('lfm').onclick=()=>setFs(lfs-2);$('lfp').onclick=()=>setFs(lfs+2);
 $('lre').onclick=()=>{lseed=Math.floor(Math.random()*1e6);LGsegs=[[],[]];LGmarks.forEach(m=>{m.els=null;m.birth=performance.now()})};
 $('lcp').onclick=async()=>{try{await navigator.clipboard.writeText(lta.value);lstat('Copied')}catch(e){lstat('Copy blocked')}};
 $('ltx').onclick=()=>dl(new Blob([lta.value],{type:'text/plain'}),'letter.txt');
-$('lpg').onclick=()=>{analyze();const W=lw,hx=Math.max(420,Math.min(Math.max(lta.offsetHeight,lh),tipT+170)),sc=Math.min(2,15000/hx),c=document.createElement('canvas');c.width=Math.round(W*sc);c.height=Math.round(hx*sc);
- const x=c.getContext('2d');x.setTransform(sc,0,0,sc,0,0);x.fillStyle=PAL[pi][1];x.fillRect(0,0,W,hx);drawGarden(x,1e9,W,hx,0,true,hx);drawDate(x,W,0);if(sealT)drawSeal(x,1e9,W,0,true,tipT+96);
- x.font=`400 ${lfs}px 'Playfair Display',Georgia,serif`;x.fillStyle=PAL[pi][5];x.textBaseline='alphabetic';const X0=(W-lcol(W))/2;
- lmir.querySelectorAll('i.w').forEach(el=>x.fillText(el.textContent,X0+el.offsetLeft,el.offsetTop+lfs*1.082));
+function vintage(x,W,H){x.fillStyle=rg('#8a5a2b',.07);x.fillRect(0,0,W,H);
+ if(!GR){const t=document.createElement('canvas');t.width=t.height=160;const q=t.getContext('2d'),r=rng(3);for(let i=0;i<900;i++){q.fillStyle='rgba('+(r()<.5?'255,255,255':'0,0,0')+','+(.03+r()*.05)+')';q.fillRect(r()*160,r()*160,1+r()*1.4,1+r()*1.4)}GR=x.createPattern(t,'repeat')}
+ x.fillStyle=GR;x.fillRect(0,0,W,H)}
+function paper(x,W,H){const bg=hx(PAL[pi][1]),lum=(bg[0]*.3+bg[1]*.59+bg[2]*.11)/255,gl=x.createRadialGradient(W/2,H*.4,0,W/2,H*.4,Math.max(W,H)*.6);
+ gl.addColorStop(0,rg(GLOW.calm,.09));gl.addColorStop(1,rg(GLOW.calm,0));x.fillStyle=gl;x.fillRect(0,0,W,H);
+ const vg=x.createRadialGradient(W/2,H/2,Math.min(W,H)*.4,W/2,H/2,Math.hypot(W,H)*.62);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,lum>.55?'rgba(70,40,15,.2)':'rgba(0,0,0,.34)');x.fillStyle=vg;x.fillRect(0,0,W,H);if(STY===2)vintage(x,W,H)}
+function drawEnds(x,W,H){const og=g;g=x;const col=lcol(W),m=(W-col)/2,off=Math.min(m*.55,12+36*lgs);
+ [0,1].forEach(side=>{const s=side?1:-1,ax=side?m+col+off:m-off,r=rng(lseed*7+side),els=[];branch(r,els,[0,0],-.35,(44+r()*14)*lgs,(26+r()*6)*lgs,0);branch(r,els,[0,-30*lgs],.3,(30+r()*10)*lgs,(16+r()*4)*lgs,0);drawList(els,ax,s,H-62,1e9,true,1e9,0)});g=og}
+function drawFinale(x,W,y){const og=g;g=x;const cx=W/2,ln=rg(PAL[pi][5],.35),e={id:555,ph1:.7,ph2:1.9,turns:2.2};
+ B.stroke([[cx-130,y],[cx-34,y]],ln,1);B.stroke([[cx+34,y],[cx+130,y]],ln,1);bloom(cx,y,13,0,e,3000,null,'peony');[-1,1].forEach(s=>leaf(cx+s*22,y+2,s>0?-.2:Math.PI+.2,16,.5*s));g=og}
+function drawFrame(x,W,H){x.save();x.lineWidth=1;x.strokeStyle=rg(PAL[pi][5],.3);x.strokeRect(14,14,W-28,H-28);x.strokeStyle=rg(PAL[pi][5],.14);x.strokeRect(20,20,W-40,H-40);x.restore()}
+$('lsty').onchange=e=>{STY=+e.target.value};
+$('lpg').onclick=()=>{analyze();const colL=lta.offsetWidth,M=190,W=colL+2*M,hx=Math.max(520,Math.min(Math.max(lta.offsetHeight,lh),tipT+250)),sc=Math.min(2,15000/hx),c=document.createElement('canvas');
+ c.width=Math.round(W*sc);c.height=Math.round(hx*sc);const x=c.getContext('2d');x.setTransform(sc,0,0,sc,0,0);lcolOver=colL;
+ x.fillStyle=PAL[pi][1];x.fillRect(0,0,W,hx);paper(x,W,hx);
+ x.save();x.beginPath();x.rect(0,0,W,hx-34);x.clip();drawGarden(x,1e9,W,hx,0,true,hx);x.restore();drawEnds(x,W,hx);drawDate(x,W,0);
+ x.font=`400 ${lfs}px 'Playfair Display',Georgia,serif`;x.fillStyle=PAL[pi][5];x.textBaseline='alphabetic';
+ lmir.querySelectorAll('i.w').forEach(el=>x.fillText(el.textContent,M+el.offsetLeft,el.offsetTop+lfs*1.082));
+ if(sealT)drawSeal(x,1e9,W,0,true,tipT+96);else if(STY!==1)drawFinale(x,W,tipT+110);
+ if(STY!==1)drawFrame(x,W,hx);lcolOver=null;
  c.toBlob(b=>b&&dl(b,'letter-typebloom.png'))};
 PAL.forEach((p,i)=>{const b=document.createElement('button');b.className='ls';b.title=p[0];b.style.background=p[1];b.innerHTML='<i style="background:'+p[2]+'"></i>';b.onclick=()=>setPal(i);$('lpal').appendChild(b)});
 $('ml').onclick=()=>setMode('letter');
