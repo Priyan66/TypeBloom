@@ -23,26 +23,6 @@ Type, and stems and flowers grow out of the letters. Turn it into a looping post
 
 ---
 
-## 🎬 Demo
-
-<!--
-  HOW TO ADD YOUR VIDEO (pick one):
-
-  1) EASIEST — on GitHub, click the pencil to edit this README, then DRAG your .mp4 into the editor.
-     GitHub uploads it and pastes a link like:
-         https://github.com/user-attachments/assets/xxxxxxxx
-     Put that link on its own line below. It will render as an inline player.
-
-  2) GIF — save a short loop as assets/demo.gif and use:
-         <img src="assets/demo.gif" width="100%" alt="TypeBloom demo">
-
-  3) YouTube/Vimeo — use a thumbnail that links out:
-         [![Watch the demo](assets/demo-thumb.png)](https://youtu.be/YOUR-ID)
-
-  Then delete this comment and the placeholder box below.
--->
-
-> 🎥 **Your demo video goes here.** Record a 20–40 second screen capture: type a word, switch flowers, open Poster, then write a short Letter and seal it.
 
 ---
 
